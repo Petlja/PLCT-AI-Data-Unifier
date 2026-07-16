@@ -19,14 +19,16 @@ from logging import getLogger
 logger = getLogger(__name__)
 PETLJA_ACTIVITY_TYPES = {item.value for item in PetljaActivityEnum}
 
+_PANDOC_FILTERS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "pandoc_filters")
+
 extra_rst = [
     "--standalone=false",
-    f"--filter={ os.path.join('.', 'plct_ai_data_unifier', 'pandoc_filters', 'filter_rst.py')}", 
+    f"--filter={os.path.join(_PANDOC_FILTERS_DIR, 'filter_rst.py')}", 
     "--quiet"
     ]
 extra_md = [
     "--standalone=false",
-    f"--filter={ os.path.join('.', 'plct_ai_data_unifier', 'pandoc_filters', 'filter_md.py')}", 
+    f"--filter={os.path.join(_PANDOC_FILTERS_DIR, 'filter_md.py')}", 
     "--quiet"
     ]
 
