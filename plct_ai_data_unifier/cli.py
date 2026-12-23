@@ -25,8 +25,7 @@ def git_sync(config, base_dir):
     """Clone or pull repositories listed in a config file.
 
     The config file should define a top-level "repos" array (YAML or JSON).
-    Each item may be either a string (the repo URL) or an object with keys
-    `url` and optional `path`.
+    Each item is an object with the repository's `url`.
     """
 
     if not os.path.exists(config):

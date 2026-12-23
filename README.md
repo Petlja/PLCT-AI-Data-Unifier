@@ -1,134 +1,100 @@
 # PLCT AI Data Unifier
 
-Tools to fetch and lightly preprocess Sphinx-based documentation repositories.
+Clones course repositories and converts their lessons into a normalized
+Markdown dataset: one folder per course, with a `structure.json` describing the
+course outline.
 
-This tool prepares course content for the PLCT AI pipeline. It extracts and enriches data from supported course formats, then outputs a normalized dataset that is used as input to the AI context builder (instead of processing raw markup files directly).
+Supported course formats:
 
-In the [PLCT Server deployment flow](https://github.com/Petlja/PLCT-Server/blob/main/doc/getting_started.md), this tool sits before context generation and helps produce cleaner, consistent input for AI context creation.
-
-Supported source format:
-
-- [PLCT](https://github.com/Petlja/PLCT-CLI)
-- [PetljaDoc](https://github.com/Petlja/PetljaDoc)
+- [PetljaDoc](https://github.com/Petlja/PetljaDoc): lessons listed in `_sources/index.yaml`
+- [PLCT](https://github.com/Petlja/PLCT-CLI): lessons under `source/`
 
 ## Setup
 
-Prerequisites:
+Requires [uv](https://docs.astral.sh/uv/), Git and Python 3.12+.
 
-- [uv](https://docs.astral.sh/uv/)
-- Git
-
-This project uses `uv` to manage the virtual environment and dependencies.
-
-Quick start:
-
-```powershell
-# Create the virtual environment and install dependencies from pyproject.toml
+```bash
 uv sync
-
-# Create a local config file from sample
-Copy-Item config-sample.yaml plct-ai-data-unifier-config.yaml
-
-# Run the bootstrap command (installs pandoc, syncs repos, prepares dataset)
-uv run aidu bootstrap --config plct-ai-data-unifier-config.yaml --base-dir repos --output-dir dataset
+cp config-sample.yaml plct-ai-data-unifier-config.yaml
 ```
 
-
-## Commands
-
-### `bootstrap`
-
-Convenience command that runs the full local setup flow: ensures Pandoc is installed, syncs repositories listed in `plct-ai-data-unifier-config.yaml` (or another config), then prepares the dataset by converting activity files into normalized Markdown.
-
-Options:
-
-- `--config`: path to config file (`.yaml`, `.yml`, or `.json`)
-- `--base-dir`: directory where repositories are cloned/updated
-- `--output-dir`: directory where the normalized dataset is written
-- `--jobs`: number of worker threads: 1 = serial; default is number of CPUs
-
-What it does:
-- Runs `get-pandoc` (installs Pandoc via `pypandoc` if missing).
-- Runs `git-sync` to clone or update repositories from your config file into `--base-dir`.
-- Runs `prepare-dataset` to collect activity files and convert them into markdown under `--output-dir`.
-
-Basic usage:
-
-```powershell
-uv run aidu bootstrap
-```
-
-Options examples:
-
-```powershell
-uv run aidu bootstrap --config my-config.yaml --base-dir repos --output-dir dataset
-```
-
-
-### `get-pandoc`
-
-Installs Pandoc (using `pypandoc`) if it is not already available, or reports the installed version.
-
-Basic usage:
-
-```powershell
-uv run aidu get-pandoc
-```
-
-### `git-sync`
-
-Clone or update repositories listed in a config file (`.yaml`, `.yml`, or `.json`).
-
-Options:
-
-- `--config`: path to config file (`.yaml`, `.yml`, or `.json`)
-- `--base-dir`: directory where repositories are cloned/updated
-
-Basic usage:
-
-```powershell
-uv run aidu git-sync
-```
-
-Options examples:
-
-```powershell
-uv run aidu git-sync --config my-config.yaml
-uv run aidu git-sync --base-dir repos
-```
-
-The config file is a YAML with a top-level `repos` array. Each item may be either a string (the repo URL) or an object with key `url`.
-
-Example `config-sample.yaml`:
+The config file (YAML or JSON) has a top-level `repos` list. Each item is an
+object with the repository's `url`:
 
 ```yaml
 repos:
-  - url: https://example.com/repo1.git
-  - url: https://example.com/repo2.git
+  - url: https://github.com/Petlja/demo_kurs
+  - url: https://github.com/Petlja/PLCT-intro
 ```
 
-### `prepare-dataset`
+The CLI is installed as `aidu`, with `plct-ai-data-unifier` and
+`data-preprocessing` as aliases.
 
-Convert activity/source files from each repository into a normalized Markdown dataset. This command detects the project type (when possible), collects the list of files from `_sources/index.yaml` or `_sources/index.md`, and converts them to Markdown using Pandoc.
+## Commands
 
-Additional options:
+### `aidu bootstrap`
 
-- `--base-dir`: directory where repositories are cloned/updated
-- `--output-dir`: directory where the normalized dataset is written
-- `--jobs`: number of worker threads: 1 = serial; default is number of CPUs
+Runs `get-pandoc`, `git-sync` and `prepare-dataset` in that order.
 
+| Option | Default | Description |
+|---|---|---|
+| `--config` | `plct-ai-data-unifier-config.yaml` | Config file (`.yaml`, `.yml` or `.json`) |
+| `--base-dir` | `repos` | Directory the repositories are cloned into |
+| `--output-dir` | `dataset` | Directory the dataset is written to |
+| `--jobs` | number of CPUs | Worker threads for conversion; `1` runs serially |
 
-Basic usage:
-
-```powershell
-uv run aidu prepare-dataset
+```bash
+uv run aidu bootstrap --config plct-ai-data-unifier-config.yaml --base-dir repos --output-dir dataset
 ```
 
-Options examples:
+### `aidu get-pandoc`
 
-```powershell
-uv run aidu prepare-dataset --base-dir repos --output-dir dataset --jobs 1
-uv run aidu prepare-dataset --base-dir repos --output-dir dataset
+Installs Pandoc through `pypandoc` if it is missing, otherwise prints the
+installed version.
+
+```bash
+uv run aidu get-pandoc
+```
+
+### `aidu git-sync`
+
+Clones each repository in the config into `--base-dir`, or fetches and pulls it
+if it is already there. A target folder that exists but is not a Git repository
+is skipped.
+
+| Option | Default | Description |
+|---|---|---|
+| `--config` | `plct-ai-data-unifier-config.yaml` | Config file (`.yaml`, `.yml` or `.json`) |
+| `--base-dir` | `repos` | Directory the repositories are cloned into |
+
+```bash
+uv run aidu git-sync --config plct-ai-data-unifier-config.yaml --base-dir repos
+```
+
+### `aidu prepare-dataset`
+
+For every Git repository in `--base-dir`: detects its format, collects its
+lesson files, converts them to Markdown with Pandoc, and writes them together
+with a `structure.json` to `--output-dir/<course>/`.
+
+| Option | Default | Description |
+|---|---|---|
+| `--base-dir` | `repos` | Directory holding the cloned repositories |
+| `--output-dir` | `dataset` | Directory the dataset is written to |
+| `--jobs` | number of CPUs | Worker threads for conversion; `1` runs serially |
+
+```bash
 uv run aidu prepare-dataset --base-dir repos --output-dir dataset --jobs 4
 ```
 
+## Output
+
+```
+dataset/
+  <course>/
+    structure.json     # course outline: segments, titles, content paths, source types
+    ...                # converted lesson files (.md), source/ and _sources/ dropped from the path
+```
+
+The `structure.json` schema is defined by the `UdBook` model in
+[metadata_model.py](plct_ai_data_unifier/metadata_model.py).
